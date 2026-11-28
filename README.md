@@ -5,7 +5,8 @@ Aplicación de escritorio para limpiar el texto de los globos de manga: separa l
 Proyecto del curso TEL-328 Procesamiento Digital de Imágenes (UTFSM, 2026) · versión 0.3.1-beta.
 
 - **[Manual de instalación y usuario](MANUAL.md)**, con capturas (también en PDF: [`docs/Manual_PanelClean.pdf`](docs/Manual_PanelClean.pdf)).
-- **[Documento de análisis y diseño](docs/Documento_Analisis_Diseno_PanelClean.pdf)** (PDF): requisitos, planificación, arquitectura, módulos, interfaces y resultados.
+- **[Documento de análisis y diseño](docs/Documento_Analisis_Diseno_PanelClean.pdf)** (PDF): requisitos, planificación, arquitectura, módulos, interfaces y resultados. También en Word: [`Documento de análisis y diseño PanelClean.docx`](Documento%20de%20an%C3%A1lisis%20y%20dise%C3%B1o%20PanelClean.docx).
+- **[Presentación final](PanelClean%20hito%203.pptx)** (PowerPoint), con el guion en las notas de cada lámina.
 - **[Resultados de la evaluación](evaluacion/resultados/resumen.md)** frente a las metas del Hito 1.
 - **Bitácora** del proyecto: [`Bitacora_PanelClean.xlsx`](Bitacora_PanelClean.xlsx).
 
@@ -64,6 +65,7 @@ La versión actual cubre el flujo completo. Todavía puede fallar con texto sobr
 | `datasets/open-mantra/` | Páginas de manga reales usadas en la evaluación ([créditos](datasets/README.md)) |
 | `docs/` | Entregas del curso (presentación del Hito 1, informe del Hito 2, documento final de análisis y diseño), el manual en PDF y sus capturas |
 | `MANUAL.md`, `Bitacora_PanelClean.xlsx` | Manual de instalación y usuario, y bitácora del proyecto |
+| `Documento de análisis y diseño PanelClean.docx`, `PanelClean hito 3.pptx` | Documento final en Word y presentación final (Hito 3) |
 
 ## Pruebas automáticas
 
@@ -92,6 +94,8 @@ Los resultados quedan en `evaluacion/resultados/resumen.md`. Para etiquetar el f
 - [`docs/PanelClean_Presentacion_Hito1.pdf`](docs/PanelClean_Presentacion_Hito1.pdf): propuesta, arquitectura y plan de validación.
 - [`docs/Informe_Hito2_PanelClean.pdf`](docs/Informe_Hito2_PanelClean.pdf): funcionamiento de la beta, relación con TEL-328 y mejoras pendientes.
 - [`docs/Documento_Analisis_Diseno_PanelClean.pdf`](docs/Documento_Analisis_Diseno_PanelClean.pdf): documento de análisis y diseño de la entrega final, con los resultados y las limitaciones.
+- [`Documento de análisis y diseño PanelClean.docx`](Documento%20de%20an%C3%A1lisis%20y%20dise%C3%B1o%20PanelClean.docx): el mismo documento final, en Word.
+- [`PanelClean hito 3.pptx`](PanelClean%20hito%203.pptx): presentación final (Hito 3), con el guion en las notas.
 - [`docs/Manual_PanelClean.pdf`](docs/Manual_PanelClean.pdf): el manual de instalación y usuario en PDF.
 
 ## Datos incluidos y créditos
