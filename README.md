@@ -6,7 +6,7 @@ Proyecto del curso TEL-328 Procesamiento Digital de Imágenes (UTFSM, 2026) · v
 
 - **[Manual de instalación y usuario](MANUAL.md)**, con capturas (también en PDF: [`docs/Manual_PanelClean.pdf`](docs/Manual_PanelClean.pdf)).
 - **[Documento de análisis y diseño](docs/Documento_Analisis_Diseno_PanelClean.pdf)** (PDF): requisitos, planificación, arquitectura, módulos, interfaces y resultados. También en Word: [`Documento de análisis y diseño PanelClean.docx`](Documento%20de%20an%C3%A1lisis%20y%20dise%C3%B1o%20PanelClean.docx).
-- **[Presentación final](PanelClean%20hito%203.pptx)** (PowerPoint), con el guion en las notas de cada lámina.
+- **[Presentación final](PanelClean%20hito%203.pptx)** (PowerPoint), con el guion en las notas de cada lámina, y **[video demo](https://drive.google.com/file/d/1QmRLsJvhX4bXZWsK1-z4nJO0-zce5tmB/view)** (Google Drive).
 - **[Resultados de la evaluación](evaluacion/resultados/resumen.md)** frente a las metas del Hito 1.
 - **Bitácora** del proyecto: [`Bitacora_PanelClean.xlsx`](Bitacora_PanelClean.xlsx).
 
@@ -96,6 +96,7 @@ Los resultados quedan en `evaluacion/resultados/resumen.md`. Para etiquetar el f
 - [`docs/Documento_Analisis_Diseno_PanelClean.pdf`](docs/Documento_Analisis_Diseno_PanelClean.pdf): documento de análisis y diseño de la entrega final, con los resultados y las limitaciones.
 - [`Documento de análisis y diseño PanelClean.docx`](Documento%20de%20an%C3%A1lisis%20y%20dise%C3%B1o%20PanelClean.docx): el mismo documento final, en Word.
 - [`PanelClean hito 3.pptx`](PanelClean%20hito%203.pptx): presentación final (Hito 3), con el guion en las notas.
+- [Video demo](https://drive.google.com/file/d/1QmRLsJvhX4bXZWsK1-z4nJO0-zce5tmB/view) (en Google Drive, por su tamaño): la aplicación en uso, de abrir una página a guardarla limpia.
 - [`docs/Manual_PanelClean.pdf`](docs/Manual_PanelClean.pdf): el manual de instalación y usuario en PDF.
 
 ## Datos incluidos y créditos
