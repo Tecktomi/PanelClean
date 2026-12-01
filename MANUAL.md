@@ -74,7 +74,7 @@ El lanzador avisa si falta algo y dice cómo instalarlo. Se probó en Fedora; en
 
 | # | Parte | Para qué sirve |
 |---|---|---|
-| 1 | Barra superior | **Ejemplo** abre la página incluida para practicar; **Abrir hojas** abre una o varias páginas tuyas; **Exportar** guarda el resultado de la hoja abierta |
+| 1 | Barra superior | **Ejemplo** abre la página incluida para practicar; **Abrir hojas** abre una o varias páginas tuyas; **Exportar** guarda la hoja abierta o todas, con los archivos que elijas |
 | 2 | Regiones | **Detectar texto** busca el texto de toda la página (sección 7). Debajo, la lista de los rectángulos marcados (✓ = ya limpiada · • = tiene máscara); si no caben, la lista se desplaza. **Quitar** borra la región elegida, **Quitar todo** las borra todas y **Crear máscaras** analiza las elegidas |
 | 3 | Edición | Herramienta activa: **Seleccionar** (marcar regiones), **Añadir máscara** y **Borrar máscara** (pincel). **Ver máscara** muestra u oculta el rosa. Con **Ajustar al texto**, el rectángulo que arrastras se ajusta solo a las letras (paso 2) |
 | 4 | Ajustes avanzados | Afinan cómo se crea la máscara y el tamaño del pincel (sección 8) |
@@ -155,13 +155,15 @@ La barra de estado dice cuántas se limpiaron, con qué método y cuáles quedar
 
 ### Paso 7 · Exportar
 
-Pulsa **Exportar** (`Ctrl + S`) y elige dónde guardar. Se crean tres archivos; tu imagen original no se modifica:
+Pulsa **Exportar** (`Ctrl + S`). En el cuadro que se abre, marca qué archivos guardar y pulsa **Exportar…** para elegir la carpeta. Tu imagen original no se modifica.
 
-| Archivo | Contenido |
-|---|---|
-| `nombre.png` | La página limpia |
-| `nombre_mascara.png` | La máscara de todas las regiones limpiadas (blanco = píxel reconstruido) |
-| `nombre_reporte.json` | Por región: posición, si se limpió, clase de fondo, método usado, medidas del fondo y píxeles de la máscara |
+| Casilla | Archivo | Contenido |
+|---|---|---|
+| Hoja limpia | `hoja_nombre.png` | La página limpia |
+| Máscara filtrada | `mascara_nombre.png` | La máscara de las regiones limpiadas (blanco = píxel reconstruido) |
+| Archivo JSON | `data_nombre.json` | Por región: posición, si se limpió, clase de fondo, método usado, medidas del fondo y píxeles de la máscara |
+
+`nombre` es el del archivo que abriste, sin la extensión: de `pagina05.jpg` sale `hoja_pagina05.png`. El cuadro dice cuántos archivos se van a guardar; sin ninguna casilla marcada no se puede exportar. Las casillas quedan como las dejaste hasta cerrar PanelClean. Con varias hojas abiertas, el cuadro pregunta además si exportar todas o solo la actual (sección 6).
 
 ## 5. Cuando la máscara falla
 
@@ -204,7 +206,7 @@ Para limpiar un capítulo, abre todas sus páginas juntas: en el diálogo de **A
 
 En las hojas sin regiones, PanelClean busca el texto con **Detectar texto** (sección 7) y tiene en cuenta los puntos que hayas marcado en ellas. Lo más rápido es abrir las hojas, pulsar **Procesar todas** y después revisar las hojas en naranja. Si en alguna hoja el detector no encuentra un globo, un clic sobre él basta.
 
-**Exportar todas** pide una carpeta y guarda ahí cada hoja que tenga alguna limpieza, como `nombre_limpia.png` junto con su máscara y su reporte (los mismos tres archivos del paso 7). Si dos hojas se llaman igual, la segunda queda como `nombre_limpia_2.png`. Las hojas sin limpiezas no se exportan; al terminar, PanelClean indica cuáles quedaron con regiones sin limpiar. **Exportar**, en la barra superior, sigue guardando solo la hoja abierta.
+**Exportar todas** abre el cuadro del paso 7 con **Todas las que tienen limpiezas** marcado (también puedes elegir **Solo la hoja actual**). Se guardan los archivos marcados de cada hoja con alguna limpieza: con 10 hojas y dos casillas marcadas, 20 archivos. Si dos hojas se llaman igual, los de la segunda terminan en `_2` (`hoja_nombre_2.png`). Las hojas sin limpiezas no se exportan; al terminar, PanelClean indica cuáles quedaron con regiones sin limpiar.
 
 ### Abrir un PDF
 
@@ -212,7 +214,7 @@ Al elegir un PDF, PanelClean pregunta qué páginas abrir: por ejemplo `1-20`, o
 
 - Abre unas 20 páginas a la vez: todas las hojas abiertas ocupan memoria. Si las elegidas van a ocupar más de 1 GB, PanelClean pregunta antes.
 - Si cada página del PDF es una imagen, como en un manga escaneado, se lee en su tamaño original y sin los márgenes del PDF. Si tiene algo más, se dibuja la página completa.
-- Se exporta una imagen PNG por página: la página 3 de `tomo.pdf` queda como `tomo_p003_limpia.png`. PanelClean no modifica el PDF ni crea uno nuevo.
+- Cada página se exporta por separado, con su número en el nombre: de la página 3 de `tomo.pdf` sale `hoja_tomo_003.png`. PanelClean no modifica el PDF ni crea uno nuevo.
 
 ## 7. Detectar texto
 

@@ -42,7 +42,7 @@ El [manual](MANUAL.md) explica cada control, cómo corregir la máscara y qué h
 3. Pulsa `Crear máscaras` y revisa la zona marcada en rosa.
 4. Pulsa `Limpiar selección`.
 5. Compara el resultado y usa `Deshacer` si es necesario.
-6. Pulsa `Exportar` para guardar la página limpia.
+6. Pulsa `Exportar`, marca qué archivos guardar (la hoja limpia, la máscara filtrada y un archivo JSON con los datos) y elige la carpeta.
 
 Con varias hojas abiertas aparece una tira de miniaturas: `Procesar todas` detecta y limpia el texto de cada hoja, una tras otra, y `Exportar todas` las guarda en una carpeta.
 
