@@ -38,14 +38,6 @@ def separar(ruta) -> tuple[Path, int] | None:
     return (Path(partes[1]), int(partes[2])) if partes else None
 
 
-def nombre_base(ruta) -> str:
-    """Nombre sin extensión, para ponerle a un archivo: «tomo_01_p003» si es de un PDF."""
-    if separar(ruta) is None:
-        return Path(ruta).stem
-    archivo, numero = str(ruta).rsplit('#', 1)
-    return f'{Path(archivo).stem}_p{numero}'
-
-
 def paginas(ruta) -> list[Path]:
     """Rutas de todas las páginas de un PDF, en orden."""
     documento = _abrir(ruta)

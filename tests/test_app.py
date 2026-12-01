@@ -20,6 +20,24 @@ MANGA = A.ROOT / 'datasets' / 'open-mantra' / 'images'
 TEXTOS = [(415, 340, 590, 445), (1095, 165, 1290, 260), (1120, 635, 1265, 740)]
 
 
+class NombresExportadosTest(unittest.TestCase):
+    """Nombres de los archivos exportados; no necesita la ventana."""
+
+    def test_nombres_de_los_archivos_exportados(self):
+        # La hoja guarda el nombre del archivo del que se abrió y, si es de un PDF,
+        # el número de página: los dos van en el nombre de lo que se exporta.
+        vacia = np.zeros((2, 2, 3), np.uint8)
+        de_pdf = A.Hoja('C:/mis mangas/Tomo #1 (ñ).PDF#012', vacia, vacia)
+        self.assertEqual((de_pdf.archivo, de_pdf.pagina), ('Tomo #1 (ñ)', '012'))
+        self.assertEqual(de_pdf.nombre_base, 'Tomo #1 (ñ)_012')
+        suelta = A.Hoja('C:/x/hoja.v2.png', vacia, vacia)
+        self.assertEqual((suelta.archivo, suelta.pagina), ('hoja.v2', None))
+        self.assertEqual(
+            [A.nombre_exportado(c, 'tomo_003') for c, *_ in A.ARCHIVOS_EXPORTAR],
+            ['hoja_tomo_003.png', 'mascara_tomo_003.png', 'data_tomo_003.json'],
+        )
+
+
 class AppTest(unittest.TestCase):
     def setUp(self):
         try:
@@ -53,13 +71,59 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.app.applied_ids, {1, 2, 3})
         self.assertFalse(np.array_equal(self.app.working, self.app.original))
         with tempfile.TemporaryDirectory() as tmp:
-            destino = Path(tmp) / 'pagina.png'
-            with mock.patch.object(
-                A.filedialog, 'asksaveasfilename', return_value=str(destino)
-            ), mock.patch.object(A.messagebox, 'showinfo'):
-                self.app.save_image()
-            for nombre in ('pagina.png', 'pagina_mascara.png', 'pagina_reporte.json'):
-                self.assertTrue((Path(tmp) / nombre).exists(), nombre)
+            nombres = self.exportar(tmp, False, 'hoja', 'mascara', 'data')
+        self.assertEqual(
+            nombres,
+            {
+                'hoja_demo_pagina.png',
+                'mascara_demo_pagina.png',
+                'data_demo_pagina.json',
+            },
+        )
+        self.assertTrue(self.app.hojas[0].exportada)
+
+    def exportar(self, carpeta, todas, *claves):
+        """Exporta contestando el cuadro «Exportar» y la carpeta; devuelve los
+        nombres de los archivos que quedaron en ella."""
+        with mock.patch.object(
+            self.app, '_preguntar_exportacion', return_value=(todas, list(claves))
+        ), mock.patch.object(
+            A.filedialog, 'askdirectory', return_value=carpeta
+        ), mock.patch.object(
+            A.messagebox, 'showinfo'
+        ):
+            self.app.exportar()
+        return {p.name for p in Path(carpeta).iterdir()}
+
+    def test_exporta_solo_los_archivos_elegidos(self):
+        self.seleccionar(0)
+        self.app.clean_selected()
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(
+                self.exportar(tmp, False, 'mascara'), {'mascara_demo_pagina.png'}
+            )
+        self.assertFalse(
+            self.app.hojas[0].exportada,
+            'sin la hoja limpia, la limpieza no quedó guardada',
+        )
+
+    def test_cuadro_exportar_con_una_hoja(self):
+        # Con una sola hoja no pregunta cuáles; sin archivos marcados no exporta.
+        cuadro = A.CuadroExportar(self.app)
+        self.assertEqual(cuadro.opciones_hojas, [])
+        self.assertIn('3 archivos', cuadro.resumen.cget('text'))
+        for variable in self.app.exportar_tipos.values():
+            variable.set(False)
+        cuadro.actualizar()
+        self.assertFalse(cuadro.boton.activo)
+        cuadro.aceptar()
+        self.assertIsNone(cuadro.resultado)
+        self.app.exportar_tipos['data'].set(True)
+        cuadro.actualizar()
+        self.assertTrue(cuadro.boton.activo)
+        cuadro.aceptar()
+        self.assertEqual(cuadro.resultado, (False, ['data']))
+        self.assertFalse(cuadro.ventana.winfo_exists())
 
     def test_los_nombres_reusan_numeros_libres_y_los_ids_no_se_repiten(self):
         # El id interno (lo usa «Deshacer») nunca se repite; el nombre visible
@@ -176,19 +240,31 @@ class AppTest(unittest.TestCase):
         self.procesar_cola()
         self.app.ir_a_hoja(3)
         self.procesar_cola()
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(
-                A.filedialog, 'askdirectory', return_value=tmp
-            ), mock.patch.object(A.messagebox, 'showinfo'):
-                self.app.exportar_todas()
-            nombres = {p.name for p in Path(tmp).iterdir()}
-        for nombre in ('demo_pagina_limpia.png', 'demo_pagina_limpia_2.png'):
-            self.assertIn(nombre, nombres)
         exportadas = [h for h in self.app.hojas if h.applied_ids]
-        self.assertEqual(
-            len([n for n in nombres if n.endswith('_reporte.json')]), len(exportadas)
-        )
+        with tempfile.TemporaryDirectory() as tmp:
+            nombres = self.exportar(tmp, True, 'hoja', 'mascara')
+        # Dos archivos por hoja con limpiezas, y ningún JSON.
+        self.assertEqual(len(nombres), 2 * len(exportadas))
+        for nombre in ('hoja_demo_pagina.png', 'hoja_demo_pagina_2.png'):
+            self.assertIn(nombre, nombres)
+        self.assertFalse([n for n in nombres if n.endswith('.json')])
         self.assertTrue(all(h.exportada for h in exportadas))
+
+    def test_cuadro_exportar_con_varias_hojas(self):
+        self.abrir_cola()
+        self.app.add_region(TEXTOS[0])
+        self.seleccionar(0)
+        self.app.clean_selected()
+        cuadro = A.CuadroExportar(self.app, todas=True)
+        self.assertEqual(len(cuadro.opciones_hojas), 2, 'pregunta qué hojas')
+        self.assertEqual(cuadro.alcance.get(), 'todas')
+        self.assertIn('1 de 3', cuadro.opciones_hojas[0].cget('text'))
+        self.app.exportar_tipos['data'].set(False)
+        cuadro.alcance.set('actual')
+        cuadro.actualizar()
+        self.assertIn('2 archivos', cuadro.resumen.cget('text'))
+        cuadro.cerrar()
+        self.assertIsNone(cuadro.resultado)
 
     def test_avisa_antes_de_cerrar_limpiezas_sin_exportar(self):
         self.seleccionar(0)

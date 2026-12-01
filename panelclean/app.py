@@ -119,7 +119,8 @@ class BotonRedondeado(tk.Canvas):
     """Botón con las esquinas redondeadas, que Tk no ofrece.
 
     El fondo es una imagen hecha con Pillow y el texto lo dibuja el propio
-    lienzo. Admite configure(text=...) para cambiar el texto.
+    lienzo. Admite configure(text=...) para cambiar el texto, y activar(False)
+    para que se vea apagado y no responda.
     """
 
     def __init__(
@@ -152,6 +153,7 @@ class BotonRedondeado(tk.Canvas):
         else:
             self._colores = (C['panel2'], C['hover'], C['text'])
         self._bajo_cursor = False
+        self.activo = True
         self._imagen = None
         self.bind('<Configure>', lambda _: self._dibujar())
         self.bind('<Enter>', lambda _: self._marcar(True))
@@ -164,9 +166,18 @@ class BotonRedondeado(tk.Canvas):
         self._dibujar()
 
     def _soltar(self, event) -> None:
-        """Ejecuta la acción si se suelta el clic dentro del botón."""
-        if 0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height():
+        """Ejecuta la acción si se suelta el clic dentro del botón activo."""
+        dentro = (
+            0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height()
+        )
+        if self.activo and dentro:
             self._comando()
+
+    def activar(self, activo: bool = True) -> None:
+        """Enciende o apaga el botón: apagado se ve gris y no hace nada al pulsarlo."""
+        self.activo = activo
+        super().configure(cursor='hand2' if activo else 'arrow')
+        self._dibujar()
 
     def _dibujar(self) -> None:
         """Dibuja el fondo redondeado y el texto con el tamaño actual."""
@@ -175,6 +186,8 @@ class BotonRedondeado(tk.Canvas):
             return
         normal, encima, color_texto = self._colores
         color = encima if self._bajo_cursor else normal
+        if not self.activo:
+            color, color_texto = C['panel2'], C['muted']
         radio = min(10, alto // 2)
         self._imagen = ImageTk.PhotoImage(
             _rectangulo_redondeado(ancho, alto, radio, color, self._fondo), master=self
@@ -303,9 +316,22 @@ class Hoja:
         return Path(self.ruta).name
 
     @property
-    def nombre_limpia(self) -> str:
-        """Nombre, sin extensión, con que se exporta la página limpia."""
-        return f'{pdf.nombre_base(self.ruta)}_limpia'
+    def archivo(self) -> str:
+        """Nombre, sin carpeta ni extensión, del archivo del que se abrió la hoja
+        («tomo_01» para cualquier página de tomo_01.pdf)."""
+        partes = pdf.separar(self.ruta)
+        return (partes[0] if partes else Path(self.ruta)).stem
+
+    @property
+    def pagina(self) -> str | None:
+        """Número de la página tal como figura en la ruta («003»), si es de un PDF."""
+        return str(self.ruta).rsplit('#', 1)[1] if pdf.separar(self.ruta) else None
+
+    @property
+    def nombre_base(self) -> str:
+        """Lo que va en el nombre de sus archivos exportados: «tomo_01_003» para la
+        página 3 de tomo_01.pdf, «pagina_05» para pagina_05.jpg."""
+        return f'{self.archivo}_{self.pagina}' if self.pagina else self.archivo
 
     @property
     def estado(self) -> str:
@@ -325,6 +351,151 @@ TIPOS_IMAGEN = [
 ]
 PAGINAS_PDF = 20  # páginas de un PDF que se proponen abrir
 MEMORIA_AVISO = 1000  # MB: desde aquí se avisa antes de abrir las páginas de un PDF
+# Archivos que se pueden exportar de cada hoja: (clave, casilla, prefijo, extensión).
+ARCHIVOS_EXPORTAR = (
+    ('hoja', 'Hoja limpia', 'hoja', '.png'),
+    ('mascara', 'Máscara filtrada', 'mascara', '.png'),
+    ('data', 'Archivo JSON', 'data', '.json'),
+)
+
+
+def nombre_exportado(clave: str, base: str) -> str:
+    """Nombre de un archivo exportado: hoja_<base>.png, mascara_<base>.png o
+    data_<base>.json (ver ARCHIVOS_EXPORTAR y Hoja.nombre_base)."""
+    _, _, prefijo, extension = next(a for a in ARCHIVOS_EXPORTAR if a[0] == clave)
+    return f'{prefijo}_{base}{extension}'
+
+
+def cuantos(numero: int, singular: str, plural: str) -> str:
+    """«1 archivo», «20 archivos»."""
+    return f'{numero} {singular if numero == 1 else plural}'
+
+
+class CuadroExportar:
+    """Cuadro «Exportar»: qué hojas exportar y qué archivos guardar de cada una.
+
+    Pregunta si exportar todas las hojas con limpiezas o solo la actual, salvo que
+    haya una sola hoja. Las casillas de archivos son las de la aplicación
+    (PanelCleanApp.exportar_tipos), así se recuerdan entre una exportación y otra.
+    Sin ninguna casilla marcada no se puede exportar. Al cerrarse, resultado es
+    (todas, claves de los archivos elegidos) o None si se canceló.
+    """
+
+    def __init__(self, app: PanelCleanApp, todas: bool = False):
+        """Construye el cuadro sobre la ventana de la aplicación, sin esperar respuesta."""
+        self.app = app
+        self.resultado = None
+        self.con_limpieza = sum(1 for h in app.hojas if h.applied_ids)
+        self.varias = len(app.hojas) > 1
+        elegir_todas = todas and self.varias and self.con_limpieza > 0
+        self.alcance = tk.StringVar(
+            master=app.root, value='todas' if elegir_todas else 'actual'
+        )
+        hoja = app.hojas[app.actual]
+        self.ventana = ventana = tk.Toplevel(app.root)
+        ventana.title('Exportar')
+        ventana.configure(bg=C['panel'])
+        ventana.resizable(False, False)
+        ventana.transient(app.root)
+        cuerpo = tk.Frame(ventana, bg=C['panel'])
+        cuerpo.pack(fill='both', padx=24, pady=(10, 18))
+        self.opciones_hojas = []
+        if self.varias:
+            grupo = app._group(cuerpo, 'Qué hojas')
+            todas_texto = (
+                f'Todas las que tienen limpiezas ({self.con_limpieza} de '
+                f'{len(app.hojas)})'
+            )
+            for valor, texto in (
+                ('todas', todas_texto),
+                ('actual', f'Solo la hoja actual ({hoja.nombre})'),
+            ):
+                opcion = app._opcion(grupo, texto, self.alcance, valor, self.actualizar)
+                opcion.pack(anchor='w', pady=(4, 0))
+                self.opciones_hojas.append(opcion)
+            if not self.con_limpieza:
+                self.opciones_hojas[0].configure(state='disabled')
+        grupo = app._group(cuerpo, 'Qué archivos')
+        for clave, texto, _, _ in ARCHIVOS_EXPORTAR:
+            fila = tk.Frame(grupo, bg=C['panel'])
+            fila.pack(fill='x', pady=(4, 0))
+            app._opcion(
+                fila, texto, app.exportar_tipos[clave], command=self.actualizar
+            ).pack(side='left')
+            app._label(
+                fila, nombre_exportado(clave, hoja.nombre_base), 9, 'muted'
+            ).pack(side='right', padx=(16, 0))
+        self.resumen = app._label(cuerpo, '', 9, 'muted', justify='left')
+        self.resumen.pack(anchor='w', pady=(14, 0))
+        botones = tk.Frame(cuerpo, bg=C['panel'])
+        botones.pack(fill='x', pady=(12, 0))
+        self.boton = app._button(
+            botones,
+            'Exportar…',
+            self.aceptar,
+            'primary',
+            'Después se elige la carpeta donde guardar los archivos.',
+        )
+        self.boton.pack(side='right')
+        app._button(botones, 'Cancelar', self.cerrar).pack(side='right', padx=(0, 8))
+        ventana.bind('<Return>', lambda _: self.aceptar())
+        ventana.bind('<Escape>', lambda _: self.cerrar())
+        ventana.protocol('WM_DELETE_WINDOW', self.cerrar)
+        self.actualizar()
+        ventana.update_idletasks()
+        x = (
+            app.root.winfo_rootx()
+            + (app.root.winfo_width() - ventana.winfo_width()) // 2
+        )
+        y = (
+            app.root.winfo_rooty()
+            + (app.root.winfo_height() - ventana.winfo_height()) // 3
+        )
+        ventana.geometry(f'+{max(0, x)}+{max(0, y)}')
+
+    @property
+    def claves(self) -> list[str]:
+        """Claves de los archivos marcados, en el orden de ARCHIVOS_EXPORTAR."""
+        return [c for c, *_ in ARCHIVOS_EXPORTAR if self.app.exportar_tipos[c].get()]
+
+    @property
+    def hojas(self) -> int:
+        """Cuántas hojas se exportarían con lo elegido."""
+        return self.con_limpieza if self.alcance.get() == 'todas' else 1
+
+    def actualizar(self) -> None:
+        """Dice cuántos archivos se van a guardar; sin ninguno, apaga «Exportar…»."""
+        if not self.claves:
+            self.resumen.configure(
+                text='Marca al menos un archivo para exportar.', fg=C['warn']
+            )
+            self.boton.activar(False)
+            return
+        total = self.hojas * len(self.claves)
+        texto = f'Se guardarán {cuantos(total, "archivo", "archivos")}'
+        if self.hojas > 1:
+            texto += f' de {self.hojas} hojas'
+        self.resumen.configure(text=texto + '.', fg=C['muted'])
+        self.boton.activar(True)
+
+    def aceptar(self) -> None:
+        """Cierra el cuadro con lo elegido, si hay al menos un archivo marcado."""
+        if not self.claves:
+            return
+        self.resultado = (self.alcance.get() == 'todas', self.claves)
+        self.cerrar()
+
+    def cerrar(self) -> None:
+        """Cierra el cuadro; si no se aceptó, resultado queda en None."""
+        self.ventana.grab_release()
+        self.ventana.destroy()
+
+    def esperar(self):
+        """Muestra el cuadro hasta que se cierre y devuelve resultado."""
+        self.ventana.grab_set()
+        self.ventana.focus_set()
+        self.app.root.wait_window(self.ventana)
+        return self.resultado
 
 
 class PanelCleanApp:
@@ -381,6 +552,11 @@ class PanelCleanApp:
         self.expansion = tk.IntVar(value=Options().expansion)
         self.radius = tk.IntVar(value=3)
         self.brush = tk.IntVar(value=5)
+        # Archivos marcados en el cuadro «Exportar» (ver CuadroExportar).
+        self.exportar_tipos = {
+            clave: tk.BooleanVar(value=True) for clave, *_ in ARCHIVOS_EXPORTAR
+        }
+        self._carpeta_exportar = None  # última carpeta donde se exportó
         self.zoom = 1.0
         self.panx, self.pany = 0.0, 0.0
         self._preview_img = {}
@@ -394,7 +570,7 @@ class PanelCleanApp:
         self._advanced_open = False
         self._build()
         root.bind('<Control-o>', lambda _: self.open_image())
-        root.bind('<Control-s>', lambda _: self.save_image())
+        root.bind('<Control-s>', lambda _: self.exportar())
         root.bind('<Control-z>', lambda _: self.undo())
         root.bind('<Delete>', lambda _: self.remove_region())
         root.bind('<Escape>', lambda _: self.change_tool('Seleccionar'))
@@ -496,9 +672,10 @@ class PanelCleanApp:
         self._button(
             top,
             'Exportar',
-            self.save_image,
+            self.exportar,
             'primary',
-            'Guarda la página abierta, ya limpia, y junto a ella la máscara y un reporte JSON.',
+            'Guarda la hoja abierta o todas las hojas. Se elige qué archivos: la hoja '
+            'limpia, la máscara filtrada y un archivo JSON con los datos de cada región.',
         ).pack(side='right', padx=(0, 18), pady=15)
         self._button(
             top,
@@ -881,8 +1058,9 @@ class PanelCleanApp:
         self._button(
             acciones,
             'Exportar todas',
-            self.exportar_todas,
-            help_text='Guarda en una carpeta cada hoja limpia, con su máscara y su reporte.',
+            lambda: self.exportar(todas=True),
+            help_text='Guarda en una carpeta todas las hojas con limpiezas. Se elige qué '
+            'archivos: la hoja limpia, la máscara filtrada y el archivo JSON.',
             ancho=132,
         ).pack()
         cv = tk.Canvas(
@@ -1992,94 +2170,113 @@ class PanelCleanApp:
         self._set_status(texto + '. Revisa las hojas y luego pulsa «Exportar todas».')
         self._actualizar_tira()
 
-    def exportar_todas(self):
-        """Guarda en una carpeta cada hoja con alguna limpieza aplicada, como
-        <nombre>_limpia.png con su máscara y su reporte (ver _escribir_resultado)."""
-        if self._procesando or not self.hojas:
+    def exportar(self, todas=False):
+        """Exporta la hoja abierta o todas las hojas con limpiezas.
+
+        El cuadro «Exportar» pregunta qué hojas (si hay más de una) y qué archivos
+        de cada una; luego se elige la carpeta. todas=True deja marcadas todas las
+        hojas en el cuadro (lo usa el botón «Exportar todas»).
+        """
+        if self._procesando or self.working is None:
             return
         self._guardar_hoja()
-        con_limpieza = [h for h in self.hojas if h.applied_ids]
-        if not con_limpieza:
-            messagebox.showinfo(
-                'Nada que exportar', 'Ninguna hoja tiene limpiezas aplicadas todavía.'
-            )
+        eleccion = self._preguntar_exportacion(todas)
+        if eleccion is None:
             return
+        todas, claves = eleccion
+        if todas:
+            hojas = [h for h in self.hojas if h.applied_ids]
+        else:
+            hojas = [self.hojas[self.actual]]
+        inicial = self._carpeta_exportar or Path(self.hojas[self.actual].ruta).parent
         carpeta = filedialog.askdirectory(
-            title='Carpeta donde guardar las hojas limpias', mustexist=True
+            title='Carpeta donde exportar', mustexist=True, initialdir=str(inicial)
         )
-        if not carpeta:
-            return
+        if carpeta:
+            self._exportar(hojas, claves, Path(carpeta), todas)
+
+    def _preguntar_exportacion(self, todas):
+        """Muestra el cuadro «Exportar» y espera: (todas, claves) o None."""
+        return CuadroExportar(self, todas).esperar()
+
+    def _exportar(self, hojas, claves, carpeta, todas=False):
+        """Guarda en carpeta los archivos elegidos (claves de ARCHIVOS_EXPORTAR) de
+        cada hoja. Si alguno ya existe, pregunta antes de reemplazarlo. Al terminar,
+        resume lo guardado; con todas=True, también qué hojas no se exportaron."""
         destinos, usados = [], set()
-        for hoja in con_limpieza:
+        for hoja in hojas:
             # Dos hojas con el mismo nombre (de carpetas distintas) no se pisan.
-            base = nombre = hoja.nombre_limpia
+            base = nombre = hoja.nombre_base
             numero = 2
             while nombre.lower() in usados:
                 nombre = f'{base}_{numero}'
                 numero += 1
             usados.add(nombre.lower())
-            destinos.append((hoja, Path(carpeta) / f'{nombre}.png'))
-        existentes = [d.name for _, d in destinos if d.exists()]
+            destinos.append((hoja, nombre))
+        archivos = [nombre_exportado(c, base) for _, base in destinos for c in claves]
+        existentes = [a for a in archivos if (carpeta / a).exists()]
         if existentes and not messagebox.askyesno(
             'Reemplazar archivos',
-            f'{len(existentes)} archivo(s) ya existen en esa carpeta, por ejemplo '
-            f'{existentes[0]}.\n\n¿Reemplazarlos?',
+            f'{cuantos(len(existentes), "archivo ya existe", "archivos ya existen")} '
+            f'en esa carpeta, por ejemplo {existentes[0]}.\n\n¿Reemplazarlos?',
         ):
             return
         try:
-            for k, (hoja, destino) in enumerate(destinos):
-                self._set_status(f'Exportando hojas: {k + 1} de {len(destinos)}…')
-                self.root.update_idletasks()
-                self._escribir_resultado(destino, hoja)
-                hoja.exportada = True
+            for k, (hoja, base) in enumerate(destinos):
+                if len(destinos) > 1:
+                    self._set_status(f'Exportando hojas: {k + 1} de {len(destinos)}…')
+                    self.root.update_idletasks()
+                self._escribir_resultado(carpeta, base, hoja, claves)
+                if 'hoja' in claves:
+                    hoja.exportada = True
         except Exception as exc:
             messagebox.showerror('Error al exportar', str(exc))
             return
-        detalle = f'Se guardaron {len(destinos)} hojas en:\n{carpeta}'
-        revisar = [h.nombre for h, _ in destinos if h.estado == 'Revisar']
-        sin_limpiar = [h.nombre for h in self.hojas if not h.applied_ids]
-        if revisar:
-            detalle += f'\n\nCon regiones sin limpiar: {", ".join(revisar)}.'
-        if sin_limpiar:
-            detalle += f'\n\nSin limpiezas, no se exportaron: {", ".join(sin_limpiar)}.'
-        self._set_status(f'Se exportaron {len(destinos)} hojas.')
+        self._carpeta_exportar = carpeta
+        guardados = cuantos(len(archivos), 'archivo', 'archivos')
+        if len(destinos) == 1:
+            detalle = f'Se guardó en {carpeta}:\n' + '\n'.join(archivos)
+        else:
+            detalle = (
+                f'Se guardaron {guardados} de {len(destinos)} hojas en:\n{carpeta}'
+            )
+        if todas:
+            revisar = [h.nombre for h, _ in destinos if h.estado == 'Revisar']
+            sin_limpiar = [h.nombre for h in self.hojas if not h.applied_ids]
+            if revisar:
+                detalle += f'\n\nCon regiones sin limpiar: {", ".join(revisar)}.'
+            if sin_limpiar:
+                detalle += (
+                    f'\n\nSin limpiezas, no se exportaron: {", ".join(sin_limpiar)}.'
+                )
+        self._set_status(f'Se exportaron {guardados}.')
         messagebox.showinfo('Exportación completada', detalle)
 
-    def save_image(self):
-        """Exporta la hoja abierta: imagen limpia (PNG), máscara (_mascara.png) y reporte (_reporte.json)."""
-        if self.working is None:
-            return
-        self._guardar_hoja()
-        hoja = self.hojas[self.actual]
-        dest = filedialog.asksaveasfilename(
-            defaultextension='.png',
-            initialfile=f'{hoja.nombre_limpia}.png',
-            filetypes=[('Imagen PNG', '*.png')],
-            title='Exportar página limpia',
-        )
-        if not dest:
-            return
-        try:
-            nombres = self._escribir_resultado(dest, hoja)
-            hoja.exportada = True
-            self._set_status('Se exportaron la imagen, máscara y reporte.')
-            messagebox.showinfo(
-                'Exportación completada', 'Guardados:\n' + '\n'.join(nombres)
-            )
-        except Exception as exc:
-            messagebox.showerror('Error al exportar', str(exc))
+    def _escribir_resultado(self, carpeta, base, hoja, claves):
+        """Escribe en carpeta los archivos pedidos de la hoja (ver ARCHIVOS_EXPORTAR):
+        la hoja limpia, la máscara de las regiones limpiadas (blanco = píxel
+        reconstruido) y un JSON con los datos de cada región. Devuelve sus nombres."""
+        nombres = []
+        for clave in claves:
+            destino = Path(carpeta) / nombre_exportado(clave, base)
+            if clave == 'hoja':
+                write_png(str(destino), hoja.working)
+            elif clave == 'mascara':
+                aplicadas = [r for r in hoja.regions if r.id in hoja.applied_ids]
+                mask = mask_whole(hoja.original, aplicadas)
+                write_png(str(destino), cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR))
+            else:
+                destino.write_text(
+                    json.dumps(self._datos_hoja(hoja), ensure_ascii=False, indent=2),
+                    encoding='utf8',
+                )
+            nombres.append(destino.name)
+        return nombres
 
-    def _escribir_resultado(self, destino, hoja):
-        """Escribe la hoja limpia en destino (PNG) y, junto a ella, la máscara de las
-        regiones aplicadas (<nombre>_mascara.png) y un reporte (<nombre>_reporte.json).
-        Devuelve los nombres de los tres archivos."""
-        destino = Path(destino)
-        stem = str(destino.with_suffix(''))
-        write_png(str(destino), hoja.working)
-        aplicadas = [r for r in hoja.regions if r.id in hoja.applied_ids]
-        mask = mask_whole(hoja.original, aplicadas)
-        write_png(stem + '_mascara.png', cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR))
-        info = {
+    def _datos_hoja(self, hoja):
+        """Lo que guarda el archivo JSON: de dónde salió la hoja y, por región, su
+        posición, si se limpió, la clase de fondo, el método y sus medidas."""
+        return {
             'proyecto': 'PanelClean',
             'version': __version__,
             'origen': hoja.nombre,
@@ -2102,14 +2299,6 @@ class PanelCleanApp:
                 for r in hoja.regions
             ],
         }
-        Path(stem + '_reporte.json').write_text(
-            json.dumps(info, ensure_ascii=False, indent=2), encoding='utf8'
-        )
-        return [
-            destino.name,
-            Path(stem + '_mascara.png').name,
-            Path(stem + '_reporte.json').name,
-        ]
 
     def reset_view(self):
         """Vuelve al zoom inicial y centra las vistas."""

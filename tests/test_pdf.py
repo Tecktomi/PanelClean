@@ -74,12 +74,10 @@ class NombresTest(unittest.TestCase):
     def test_nombres_de_paginas(self):
         ruta = Path('C:/mis mangas/Tomo #1 (ñ).PDF#012')
         self.assertEqual(pdf.separar(ruta), (Path('C:/mis mangas/Tomo #1 (ñ).PDF'), 12))
-        self.assertEqual(pdf.nombre_base(ruta), 'Tomo #1 (ñ)_p012')
         self.assertFalse(pdf.es_pdf(ruta))
         self.assertTrue(pdf.es_pdf('C:/mis mangas/Tomo #1 (ñ).PDF'))
         for suelta in ('C:/x/hoja.png', 'C:/x/a#3.png', 'C:/x/tomo.pdf'):
             self.assertIsNone(pdf.separar(suelta))
-        self.assertEqual(pdf.nombre_base('C:/x/hoja.v2.png'), 'hoja.v2')
 
     def test_elegir_paginas(self):
         self.assertEqual(pdf.elegir('3, 8, 12-14', 20), [3, 8, 12, 13, 14])
@@ -273,14 +271,28 @@ class AplicacionTest(unittest.TestCase):
             region = self.app.regions[0]
             region.mask = np.full((region.h, region.w), 255, dtype=np.uint8)
             self.app.applied_ids = {region.id}
+        todo = (True, ['hoja', 'mascara', 'data'])
         with tempfile.TemporaryDirectory() as salida, mock.patch.object(
+            self.app, '_preguntar_exportacion', return_value=todo
+        ), mock.patch.object(
             A.filedialog, 'askdirectory', return_value=salida
-        ), mock.patch.object(A.messagebox, 'showinfo'):
-            self.app.exportar_todas()
+        ), mock.patch.object(
+            A.messagebox, 'showinfo'
+        ):
+            self.app.exportar(todas=True)
             nombres = {p.name for p in Path(salida).iterdir()}
-        for pagina in ('001', '002'):
-            for cola in ('.png', '_mascara.png', '_reporte.json'):
-                self.assertIn(f'tomo_p{pagina}_limpia{cola}', nombres)
+        self.assertEqual(
+            nombres,
+            {
+                f'{prefijo}_tomo_{pagina}.{ext}'
+                for pagina in ('001', '002')
+                for prefijo, ext in (
+                    ('hoja', 'png'),
+                    ('mascara', 'png'),
+                    ('data', 'json'),
+                )
+            },
+        )
 
 
 if __name__ == '__main__':
